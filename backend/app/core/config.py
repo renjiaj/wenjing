@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # 限流开关（测试环境默认关闭，避免影响用例）
     RATE_LIMIT_ENABLED: bool = True
 
+    # 检测/上传默认值（来自环境变量，不硬编码）
+    AI_THRESHOLD_DEFAULT: float = 60.0
+    UPLOAD_MAX_MB: int = 10
+
     LLM_MOCK: bool = False
     LLM_BASE_URL: str = ""
     LLM_API_KEY: str = ""

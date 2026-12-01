@@ -15,9 +15,10 @@ from typing import Any
 import chardet
 from docx import Document
 
+from app.core.config import settings
 from app.core.errors import AppException, ErrorCode
 
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+MAX_FILE_SIZE = settings.UPLOAD_MAX_MB * 1024 * 1024  # 由 UPLOAD_MAX_MB 配置
 MAX_CJK_CHARS = 50000
 MIN_SAMPLE_CJK = 200
 MAX_DOCX_UNCOMPRESSED = 50 * 1024 * 1024  # docx 解压总量 50MB

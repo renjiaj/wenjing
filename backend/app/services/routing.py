@@ -12,6 +12,8 @@ Mock 模式或降级检测绝不进入 HIGH_CONFIDENCE_SUSPICIOUS。
 
 from pydantic import BaseModel, Field
 
+from app.core.config import settings
+
 ROUTE_HIGH = "HIGH_CONFIDENCE_SUSPICIOUS"
 ROUTE_MANUAL = "NEEDS_MANUAL_REVIEW"
 ROUTE_INSUFFICIENT = "INSUFFICIENT_EVIDENCE"
@@ -19,10 +21,10 @@ ROUTE_LOW_PASS = "LOW_RISK_PASS"
 
 # 默认阈值（可被策略快照覆盖；后者优先级：assignment > course > global）
 DEFAULT_THRESHOLDS: dict = {
-    "high": 75,
-    "manual_low": 40,
-    "manual_high": 75,
-    "abstain_enabled": True,
+    "high": settings.ROUTING_HIGH_THRESHOLD,
+    "manual_low": settings.ROUTING_MANUAL_LOW,
+    "manual_high": settings.ROUTING_MANUAL_HIGH,
+    "abstain_enabled": settings.ROUTING_ABSTAIN_ENABLED,
 }
 
 SCOPE_PRIORITY = ("global", "course", "assignment")

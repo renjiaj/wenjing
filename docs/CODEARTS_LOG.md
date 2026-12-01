@@ -593,3 +593,38 @@ $ npm run lint    → 通过（0 error，ESLint 9 flat + vue/ts parser）
 
 ### 结论
 第8条验收通过：覆盖率总 75% / services 约 92%，pytest 87 passed；压测成功率 100%；前端 build 与 eslint 通过；可观测性指标与结构化日志落地；未引入清单外运行时依赖（仅新增 ESLint 开发期工具）。
+---
+
+## 第9条：容器化与华为云部署（产物已交付，本地运行验收阻塞）
+
+### 已交付
+- `backend/Dockerfile`：python:3.11-slim，先装依赖再拷代码，非 root（appuser），HEALTHCHECK 调 `/api/v1/healthz`，启动前 `alembic upgrade head`。
+- `frontend/Dockerfile`：node:20-alpine 构建 → nginx:1.27-alpine 运行，含健康检查。
+- `frontend/nginx.conf`：SPA history fallback、`/api/` 反代 `backend:8000`、`client_max_body_size 12m`、gzip。
+- `deploy/docker-compose.yml`：postgres:15-alpine、redis:7-alpine、backend、frontend；仅 frontend 映射 `127.0.0.1:8080`；数据卷 `pgdata`/`redisdata`；healthcheck + depends_on + restart: unless-stopped；配置经 `env_file: .env`。
+- `deploy/.env.example`：含 APP_ENV、JWT_SECRET、APP_MASTER_KEY、DATABASE_URL、REDIS_URL、LLM_*、CORS_ORIGINS、ADMIN_*、AI_THRESHOLD_DEFAULT、UPLOAD_MAX_MB、ROUTING_*。
+- `deploy/nginx/wenjing.conf`：80→443、TLS1.2+、HSTS、安全响应头、反代 127.0.0.1:8080。
+- `deploy/scripts/init_server.sh`（幂等安装 Docker/ufw/拉码/生成 .env/启动）、`deploy/scripts/backup.sh`（pg_dump+gzip，保留 7 天，含 crontab 示例）。
+- `docs/DEPLOY.md`：ECS→HTTPS 全流程、每步验证命令、常见报错（502/401/超时/磁盘满）、数据保留与备份注意。
+- 配置接线：`AI_THRESHOLD_DEFAULT`/`ROUTING_*` 进入 policy/routing 默认值；`UPLOAD_MAX_MB` 进入 parser 上限（均来自环境变量，不硬编码）。
+
+### 静态校验（已执行）
+```
+services: ['backend','db','frontend','redis']
+db: ports=[]   redis: ports=[]   backend: ports=[]
+frontend: ports=['127.0.0.1:8080:80']
+volumes: ['pgdata','redisdata']
+ports/volumes check: OK
+init_server.sh: bash -n OK
+backup.sh: bash -n OK
+.env.example missing keys: []   （18 个必需项齐全）
+backend/Dockerfile、frontend/Dockerfile：无硬编码密钥
+后端回归：ruff 通过，pytest 87 passed
+```
+
+### 阻塞（验收未完成）
+本机未安装 Docker（`docker: command not found`），无法执行 `docker compose up -d --build`，因此无法产出 `docker compose ps`、容器健康检查与“8080 登录并跑通完整闭环”的真实输出。**未伪造验收输出。**
+
+### 待用户决策
+- 方案A（推荐）：授权在本机安装 Docker Desktop（winget，需 WSL2/管理员权限，可能需重启），随后我执行 `compose up` 并完成验收。
+- 方案B：在已有 Docker 的环境（本机或华为云 ECS）执行本仓库 `deploy/scripts/init_server.sh` 或手动 `cd deploy && cp .env.example .env && docker compose up -d --build`，回贴 `docker compose ps` 与健康检查输出，我据此继续。

@@ -3,12 +3,13 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.governance import RoutingPolicy
 
 DEFAULT_POLICY: dict = {
-    "high_threshold": 60.0,
-    "manual_low": 40.0,
-    "manual_high": 75.0,
+    "high_threshold": float(settings.AI_THRESHOLD_DEFAULT),
+    "manual_low": float(settings.ROUTING_MANUAL_LOW),
+    "manual_high": float(settings.ROUTING_MANUAL_HIGH),
     "abstain_rules": {},
     "require_process_trace": False,
     "ai_log_required": False,
