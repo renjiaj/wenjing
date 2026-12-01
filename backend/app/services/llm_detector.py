@@ -285,4 +285,7 @@ async def safe_detect(
     try:
         return await detect_paragraphs(paragraphs, use_mock=use_mock)
     except LLMUnavailable as exc:
+        from app.core import metrics
+
+        metrics.record_llm_failure()
         return _degraded_result(f"LLM 不可用，已降级：{exc}")

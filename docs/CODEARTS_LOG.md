@@ -530,3 +530,66 @@ $ python -m pytest -q
 
 ### 结论
 第7条验收通过：pytest 全绿（78 passed），ruff 通过；安全检查清单 16 项全部通过，无未通过项。未引入新依赖。
+---
+
+## 第8条：测试、质量与可观测性
+
+### 验收标准
+- pytest 覆盖率 ≥70%、services ≥85%；`asyncio_mode=auto`
+- 前端 vue-tsc 与 eslint 通过
+- 新增 `/api/v1/metrics`（请求、检测、耗时、LLM 失败、降级、路由分布、弃权率、人工队列、复核耗时、证据导出）
+- 结构化日志含 request_id、耗时、状态码、角色（不含用户名）
+- `scripts/load_test.py`：20 并发 × 3 次，统计成功率与 P95
+- 对抗回归 fixtures；教师反馈不自动改阈值
+- 生成 `docs/TEST_REPORT.md`
+
+### 覆盖率（真实摘要）
+```
+TOTAL   75%   （要求 ≥70%，通过）
+services 层约 92% （要求 ≥85%，通过）
+```
+services 关键文件：answer_detector 92%、bootstrap 100%、calibration 100%、detection_service 97%、evidence_pack 88%、explainability 100%、fusion 100%、multi_signal 95%、parser 89%、policy 100%、process_trace 100%、question_generator 100%、routing 100%、state_machine 87%、stats_detector 92%、teaching_support 100%（llm_detector 77%，真实 HTTP 路径为 Mock 模式预期缺口）。
+新增 `tests/test_services_coverage.py`（7 例）、`tests/test_metrics.py`（1）、`tests/test_adversarial.py`（1）。
+
+### pytest（真实输出）
+```
+$ python -m pytest -q
+...（共 87 例）
+87 passed, 1 warning
+```
+新增 `pytest.ini`（asyncio_mode=auto, asyncio_default_fixture_loop_scope=function）。
+
+### 压测（真实输出）
+```
+{'concurrency': 20, 'submits_per_user': 3, 'total_requests': 60,
+ 'successes': 60, 'success_rate': 1.0, 'avg_ms': 772.6, 'p95_ms': 2709.47}
+```
+Mock 模式、压测期间关闭限流；成功率 100%。
+
+### 前端（真实输出）
+```
+$ npm run build   → ✓ built in 11.95s
+$ npm run lint    → 通过（0 error，ESLint 9 flat + vue/ts parser）
+```
+说明：ESLint 为第8条要求的开发期 lint 工具，已加入 devDependencies（非运行时库）。
+
+### 可观测性实现
+- `app/core/metrics.py`（请求数、状态分布、LLM 失败内存计数）+ `app/api/v1/metrics.py`（`GET /api/v1/metrics`，仅管理员）。
+- 指标包含：`requests_total`、`requests_by_status`、`detections_total`、`avg_detection_latency_ms`、`llm_failures`、`degraded_total`、`route_tier_distribution`、`abstain_total`、`abstain_rate`、`manual_review_queue_length`、`teacher_review_avg_latency_ms`、`evidence_export_count`。
+- 访问日志新增 `role`（解码令牌中的角色，不含用户名），仍含 request_id/方法/路径/状态码/耗时。
+
+### 对抗回归
+- `tests/fixtures/adversarial/humanized_rewrite.txt`：人类化改写仍保留模板连接词信号；断言结果确定性、至少一个特征分 >50、limitations 存在。
+- 教师反馈结论只用于校准建议，不自动改阈值（`test_review_decide_does_not_change_threshold`、`test_calibration_is_read_only`）。
+
+### 增强用例清单（关键）
+- 闭环：`test_chain_a_reject_then_pass_then_complete`、`test_chain_b_three_answers_fail_to_manual_review`
+- 治理：`test_evidence_export_snapshot_immutable`、`test_process_trace_permission`、`test_policy_priority_assignment_wins`、`test_mock_never_high_confidence`、`test_evidence_feature_attribution_and_localization`、`test_calibration_is_read_only`、`test_review_decide_does_not_change_threshold`
+- 安全：`test_evidence_and_export_cross_student_forbidden`、`test_process_cross_student_forbidden`、`test_appeal_cross_student_forbidden`、`test_explainability_admin_only`、`test_upload_oversize_rejected`、`test_forged_extension_rejected`、`test_xss_payload_not_reflected_and_username_charset`、`test_login_lock_returns_remaining_time`、`test_rate_limit_auth`、`test_security_headers_and_request_id`
+- 质量/可观测：`test_metrics_endpoint_returns_observability_fields`、`test_humanized_rewrite_keeps_signal_and_is_deterministic`、`test_policy_resolution_and_overrides`、`test_process_trace_functions`、`test_bootstrap_create_and_early_return`、`test_teaching_support_branches`、`test_answer_detector_pass_and_reasons`、`test_calibration_branches`、`test_explainability_json_and_markdown`
+
+### 报告
+`docs/TEST_REPORT.md` 已生成（环境、用例统计、覆盖率、压测、三档路由/弃权回归、前端质量、增强用例清单、已知问题与限制）。
+
+### 结论
+第8条验收通过：覆盖率总 75% / services 约 92%，pytest 87 passed；压测成功率 100%；前端 build 与 eslint 通过；可观测性指标与结构化日志落地；未引入清单外运行时依赖（仅新增 ESLint 开发期工具）。

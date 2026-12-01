@@ -1,11 +1,4 @@
-"""FastAPI 应用入口（含安全中间件、结构化日志）。
-
-- 统一 CORS 白名单（环境变量）；
-- 全局异常统一响应；
-- 生产环境关闭 /docs /redoc /openapi；
-- 安全响应头 + 非敏感 SameSite=Lax Cookie + request_id + JSON 访问日志；
-- 提交类接口限流（20/min）。
-"""
+"""FastAPI 应用入口（含安全中间件、结构化日志、指标计数）。"""
 
 import logging
 import time
@@ -19,12 +12,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import app.models  # noqa: F401
 from app.api.v1.router import api_router
-from app.core import rate_limit
+from app.core import metrics, rate_limit
 from app.core.config import settings
 from app.core.crypto import ensure_configured
 from app.core.errors import AppException, ErrorCode
 from app.core.logging import configure_logging, reset_request_id, set_request_id
 from app.core.response import error_response, success
+from app.core.security import decode_token
 from app.db.base import Base
 from app.db.session import async_session_factory, engine
 from app.services.bootstrap import bootstrap_admin
@@ -78,6 +72,16 @@ def _register_exception_handlers(app: FastAPI) -> None:
         return error_response(ErrorCode.INTERNAL_ERROR, "服务器内部错误", http_status=500)
 
 
+def _request_role(request: Request) -> str | None:
+    header = request.headers.get("authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    try:
+        return decode_token(header[7:]).get("role")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def create_app() -> FastAPI:
     is_prod = settings.ENV == "prod"
     app = FastAPI(
@@ -103,14 +107,15 @@ def create_app() -> FastAPI:
         request_id = uuid.uuid4().hex
         token = set_request_id(request_id)
         client_ip = request.client.host if request.client else "unknown"
+        role = _request_role(request)
 
-        # 提交类限流：每分钟 20 次（内存计数）
         if request.method in ("POST", "PUT", "DELETE") and any(
             request.url.path.startswith(prefix) for prefix in SUBMIT_RATE_PREFIXES
         ):
             try:
                 rate_limit.check_rate("submit", client_ip, limit=20)
             except AppException as exc:
+                metrics.record_request(exc.http_status)
                 reset_request_id(token)
                 return error_response(exc.code, exc.message, exc.http_status)
 
@@ -118,6 +123,7 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
         except Exception as exc:  # noqa: BLE001
+            metrics.record_request(500)
             access_logger.info(
                 {
                     "event": "http_access",
@@ -125,12 +131,14 @@ def create_app() -> FastAPI:
                     "path": request.url.path,
                     "status": 500,
                     "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                    "role": role,
                 }
             )
             logger.error({"event": "middleware_exception", "error": type(exc).__name__})
             reset_request_id(token)
             raise
 
+        metrics.record_request(response.status_code)
         access_logger.info(
             {
                 "event": "http_access",
@@ -138,6 +146,7 @@ def create_app() -> FastAPI:
                 "path": request.url.path,
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                "role": role,
             }
         )
         reset_request_id(token)
