@@ -30,7 +30,6 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
-    # 字段加密主密钥与版本（支持密钥轮换）
     APP_MASTER_KEY: str = ""
     APP_KEY_VERSION: int = 1
     APP_MASTER_KEY_LEGACY: str = ""
@@ -40,11 +39,8 @@ class Settings(BaseSettings):
 
     LOGIN_MAX_FAILURES: int = 5
     LOGIN_LOCK_MINUTES: int = 10
-
-    # 限流开关（测试环境默认关闭，避免影响用例）
     RATE_LIMIT_ENABLED: bool = True
 
-    # 检测/上传默认值（来自环境变量，不硬编码）
     AI_THRESHOLD_DEFAULT: float = 60.0
     UPLOAD_MAX_MB: int = 10
 
@@ -55,7 +51,10 @@ class Settings(BaseSettings):
     LLM_TIMEOUT: int = 60
     LLM_MAX_PARAGRAPHS: int = 20
 
+    # 检测引擎：local（默认）| remote（ModelArts 内网推理服务）
     DETECTOR_MODE: Literal["local", "remote"] = "local"
+    MODELARTS_ENDPOINT: str = ""
+    MODELARTS_TIMEOUT: int = 10
 
     ROUTING_HIGH_THRESHOLD: int = 75
     ROUTING_MANUAL_LOW: int = 40

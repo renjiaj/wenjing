@@ -101,7 +101,7 @@ def test_chain_a_reject_then_pass_then_complete(client, monkeypatch) -> None:
     assert sum(1 for q in questions if q["question_type"] == "SINGLE_CHOICE") == 3
     assert sum(1 for q in questions if q["question_type"] == "SHORT_ANSWER") == 2
 
-    def fake_pass(answer_text, *, reference_answer, article_text, use_mock=True, ai_score=None):
+    def fake_pass(answer_text, *, reference_answer, article_text, **kwargs):
         return {
             "ai_score": 0.1,
             "relevance": 0.9,
@@ -141,7 +141,7 @@ def test_chain_b_three_answers_fail_to_manual_review(client, monkeypatch) -> Non
     ).json()["data"]
     question = questions[0]
 
-    def fake_fail(answer_text, *, reference_answer, article_text, use_mock=True, ai_score=None):
+    def fake_fail(answer_text, *, reference_answer, article_text, **kwargs):
         return {
             "ai_score": 0.9,
             "relevance": 0.2,

@@ -9,13 +9,13 @@
 - 测试框架：pytest + pytest-asyncio（`asyncio_mode=auto`）、pytest-cov
 
 ## 2. 用例统计
-- pytest 结果：**87 passed**
-- 覆盖范围：认证/加密/审计、文档解析与统计特征、LLM 检测与降级、融合与三档路由、业务闭环、证据包、过程留痕、申诉、治理、权限、上传安全、限流、指标、对抗回归。
+- pytest 结果：**91 passed**（第12条自检后；含单选题答案修复用例）
+- 覆盖范围：认证/加密/审计、文档解析与统计特征、LLM 检测与降级、融合与三档路由、业务闭环、证据包、过程留痕、申诉、治理、权限、上传安全、限流、指标、对抗回归、remote 降级、选择题答案。
 - 关键增强用例见第 7 节。
 
 ## 3. 覆盖率（`pytest --cov=app --cov-report=term-missing`）
 - 总体：**75%**（要求 ≥70%，通过）
-- services 层：约 **92%**（要求 ≥85%，通过）
+- services 层：约 **91%**（要求 ≥85%，通过）
 
 services 关键文件覆盖率：
 | 文件 | 覆盖率 |
@@ -23,7 +23,7 @@ services 关键文件覆盖率：
 | answer_detector | 92% |
 | bootstrap | 100% |
 | calibration | 100% |
-| detection_service | 97% |
+| detection_service | 84% |
 | evidence_pack | 88% |
 | explainability | 100% |
 | fusion | 100% |

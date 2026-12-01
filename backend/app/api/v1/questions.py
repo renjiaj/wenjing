@@ -122,8 +122,12 @@ async def submit_answer(
         field="reference_answer",
         record_id=question.id,
     )
+    min_chars = 0 if question.question_type == "SINGLE_CHOICE" else answer_detector.ANSWER_MIN_CHARS
     assessment = answer_detector.assess_answer(
-        data.content, reference_answer=reference, article_text=article_text
+        data.content,
+        reference_answer=reference,
+        article_text=article_text,
+        min_chars=min_chars,
     )
     status = ANSWER_PASSED if assessment["passed"] else ANSWER_REJECTED
 

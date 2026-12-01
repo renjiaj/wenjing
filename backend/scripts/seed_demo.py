@@ -60,6 +60,7 @@ HUMAN_TEXT = (
     "不会用的人，被它牵着鼻子走……你说，是不是这个理儿？"
 )
 HUMAN_TEXT_V2 = HUMAN_TEXT + "补充：我又把稿子读了一遍，删掉了几句空话，让观点更干脆。"
+SHORT_TEXT = "这一段文字很短，只用于演示证据不足时平台弃权，它的中文字符数不足两百。"
 
 TEACHER = ("teacher_demo", "Teacher123!")
 STUDENT1 = ("student_demo1", "Student123!")
@@ -349,6 +350,7 @@ async def seed() -> dict:
         course = await _ensure_course(session, teacher)
         assignment_reject = await _ensure_assignment(session, course, teacher, "议论文写作")
         assignment_complete = await _ensure_assignment(session, course, teacher, "读后感写作")
+        assignment_abstain = await _ensure_assignment(session, course, teacher, "短文本演示")
 
         v1 = await _ensure_version(
             session, assignment_reject, student1, 1, None, AI_TEXT, "v1.txt"
@@ -361,6 +363,9 @@ async def seed() -> dict:
         )
         if completed.status == state_machine.STATUS_ARTICLE_PASSED:
             await _ensure_completed(session, completed)
+        abstain = await _ensure_version(
+            session, assignment_abstain, student2, 1, None, SHORT_TEXT, "short.txt"
+        )
 
         await _ensure_process_event(session, v1, "NOTE", "初稿写作笔记")
         await _ensure_process_event(session, v2, "REFLECTION", "修改稿反思说明")
@@ -371,9 +376,11 @@ async def seed() -> dict:
             "course_id": course.id,
             "assignment_reject_id": assignment_reject.id,
             "assignment_complete_id": assignment_complete.id,
+            "assignment_abstain_id": assignment_abstain.id,
             "rejected_submission_id": v1.id,
             "passed_submission_id": v2.id,
             "completed_submission_id": completed.id,
+            "abstain_submission_id": abstain.id,
             "review_id": review.id,
             "teacher": TEACHER[0],
             "student1": STUDENT1[0],

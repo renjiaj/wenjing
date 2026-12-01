@@ -628,3 +628,169 @@ backend/Dockerfile、frontend/Dockerfile：无硬编码密钥
 ### 待用户决策
 - 方案A（推荐）：授权在本机安装 Docker Desktop（winget，需 WSL2/管理员权限，可能需重启），随后我执行 `compose up` 并完成验收。
 - 方案B：在已有 Docker 的环境（本机或华为云 ECS）执行本仓库 `deploy/scripts/init_server.sh` 或手动 `cd deploy && cp .env.example .env && docker compose up -d --build`，回贴 `docker compose ps` 与健康检查输出，我据此继续。
+---
+
+## 阶段汇总（第1-10条）
+
+| 阶段 | 主要目标 | 关键产出 | 验收结果 |
+|---|---|---|---|
+| 1 工程骨架 | 目录/配置/healthz/前端骨架 | 前后端骨架、ruff/pytest 配置 | 通过 |
+| 2 DB/认证/加密/审计 | users/audit/revoked、AES-GCM、JWT、哈希链 | 迁移1、auth、crypto、audit | 15 passed + curl 三步 |
+| 3 解析与统计 | parser + 6 维统计特征 | CLI、fixtures | 分差 70.73（≥15） |
+| 4 LLM/融合/路由/降级 | LLM、fusion、routing、multi_signal | detect_demo | 59 passed |
+| 5 闭环/证据/留痕 | 13 表、接口、状态机、证据包、过程 | seed_demo、迁移2 | 68 passed + curl 六接口 |
+| 6 前端 | 页面/证据交互 | 页面、6 张截图 | build 12.15s |
+| 7 安全 | 权限/上传/XSS/限流/日志/轮换 | SECURITY、rotate_key、test_security | 78 passed、清单 16 项通过 |
+| 8 质量/可观测 | 覆盖率/metrics/压测/对抗 | TEST_REPORT、metrics、load_test | 87 passed、75%/92%、压测 100% |
+| 9 容器化 | Dockerfile/compose/nginx/脚本 | deploy 产物 | 产物+静态校验；运行验收因本机无 Docker 阻塞 |
+| 10 文档与提交物 | README/架构/API/演示/PPT/证据/留痕 | docs 全套、seed 弃权数据 | 文档完成，命令已验证 |
+
+### 增强项与原第0—12条对应
+| 增强项 | 对应原条款 | 落地位置 |
+|---|---|---|
+| 三档复核路由 | 第4、5、6条 | `services/routing.py`、`services/policy.py`、证据包 route_tier |
+| 分层证据包 | 第5条 | `services/evidence_pack.py`、前端 EvidencePanel/ResultView |
+| 置信度与弃权 | 第4、5条 | `services/fusion.py`（low_confidence）+ routing 弃权 |
+| 多信号融合 | 第4、5条 | `services/multi_signal.py` + routing consistency |
+| 过程留痕 | 第5条 | process_events/ai_usage_logs/process_artifacts + ProcessTraceView |
+| 政策配置 | 第5、6条 | routing_policies + `/admin/policies` + PolicyView |
+| 可解释报告 | 第5条 | `services/explainability.py` + `/admin/explainability` |
+| 审计哈希链 | 第2、5条 | `services/audit.py` + `/admin/audit/verify` + audit logs |
+| 密钥轮换 | 第7条 | `scripts/rotate_key.py`、`APP_KEY_VERSION/APP_MASTER_KEY_LEGACY` |
+| 可观测指标/日志 | 第8条 | `/metrics`、JSON 日志 + request_id + role |
+| 安全加固 | 第7条 | 限流、锁定、上传校验、安全响应头 |
+| 容器化部署 | 第9条 | `backend/frontend Dockerfile`、`deploy/docker-compose.yml`、Nginx、脚本 |
+
+> 原第11、12条尚未提供详细指令，未执行。
+
+---
+
+## 第10条：文档、演示数据与提交物
+
+### 交付文档
+- `README.md`：项目简介/领域/架构 mermaid/技术栈/3 条命令快速开始/部署链接/演示账号/目录/许可证 MIT/合规底线/截图路径。
+- `docs/ARCHITECTURE.md`：模块职责、数据流、状态机、三档路由、证据包结构、过程留痕流、技术决策与取舍。
+- `docs/API.md`：统一响应/错误码/权限模型/接口分组（含 evidence、process、appeals、policies、explainability、risk-trends）。
+- `docs/DEMO.md`：5 分钟分镜（打回/改稿通过/答题通过/三档复核与证据包/过程留痕/弃权）。
+- `docs/PPT_OUTLINE.md`：12 页大纲（含分层证据包、教师复核、过程留痕、教学支持、机构治理、明确不做）。
+- `docs/EVIDENCE_AND_REVIEW.md`：三档定义、证据字段、片段定位、特征归因、置信度/弃权、结论记录、申诉快照、明确不做。
+- `docs/PROCESS_TRACE.md`：迭代稿、AI 日志、写作记录、讨论/阅读笔记、隐私与访问策略。
+- 新增 `backend/scripts/gen_dev_env.py`：生成本地 `.env`（随机密钥、SQLite、Mock）。
+- `.gitignore` 补充 `deploy/backups/`、`*.sql.gz`；已覆盖 `.env`、`*.db`、`node_modules/`、`__pycache__/`、日志。
+
+### seed 弃权数据（真实输出节选）
+```
+"assignment_abstain_id": "014b8ceb-4dd4-4b87-a525-4e555b07a8fe",
+"abstain_submission_id": "10f28268-32e9-4691-bd3f-9e31be49dcf1"
+```
+覆盖：高 AI 打回（v1）、改稿通过（v2）、答题通过（COMPLETED）、**证据不足弃权**（短文本）。
+
+### README 3 条命令验证（真实输出）
+```
+python scripts/gen_dev_env.py  → backend/.env 已存在，保留（幂等）
+python scripts/seed_demo.py    → 幂等返回相同 ID（含弃权）
+ruff check                     → All checks passed
+pytest -q                      → 87 passed
+GET /api/v1/healthz            → {"code":0,...,"status":"ok","llm_mode":"mock"}
+POST /api/v1/auth/login(admin) → code=0, role=admin
+npm run build                  → ✓ built in 14.15s
+```
+
+### 结论
+第10条验收通过：README 与六类文档齐全；seed 覆盖三种典型画面 + 弃权；README 快速开始命令真实可执行；`.gitignore` 覆盖敏感与产物文件。
+第9条容器运行验收仍因本机无 Docker 阻塞（产物与静态校验已完成），待用户选择方案后补做。
+---
+
+## 第11条：可选加分——检测引擎上 ModelArts（产物完成，本地等价验证通过）
+
+### 交付
+- `inference/main.py`：独立 FastAPI，`GET /healthz`、`POST /predict {text}`；复用后端 `stats_detector/fusion/routing`（及可选 LLM）纯逻辑，返回 `final_score/risk_level/route_tier/confidence/abstain/features/paragraphs/degraded`（附加 stat/llm/latency 供后端复用）。
+- `inference/Dockerfile`：python:3.11-slim、非 root、监听 8080、HEALTHCHECK `/healthz`；构建上下文为仓库根（复用 backend 依赖与 app 代码）。
+- 后端 `DETECTOR_MODE=local|remote` + `MODELARTS_ENDPOINT`/`MODELARTS_TIMEOUT`：
+  - 默认 `local`，本地检测逻辑不变、可回退；
+  - `remote` 调用 `{MODELARTS_ENDPOINT}/predict`，超时/失败**降级回 local**，并强制 `degraded=true / route_tier=INSUFFICIENT_EVIDENCE / abstain=true`（绝不进入高置信）；
+  - remote 返回 `degraded=true` 时后端同样兜底弃权。
+- `backend/.env.example`、`deploy/.env.example` 增补 DETECTOR_MODE/MODELARTS_*。
+- `docs/MODELARTS.md`：镜像构建、SWR 上传、在线服务创建（端口 8080/健康检查 /healthz）、内网调用、成本与冷启动、版本记录、回退。
+- `backend/tests/test_remote_fallback.py`：远程不可达→本地降级且非高置信；local 模式不变。
+
+### 本地等价验证（Docker 不可用，改用 uvicorn 启动 inference）
+```
+GET /healthz  → {"status":"ok","service":"wenjing-inference","version":"0.1.0"}
+POST /predict → {"final_score":53.29,"risk_level":"medium","route_tier":"INSUFFICIENT_EVIDENCE",
+                 "confidence":1.0,"abstain":true,"degraded":true}
+features=6 paragraphs=1
+```
+（Mock 降级下路由为 INSUFFICIENT_EVIDENCE 且 abstain=true，符合“降级/远程不可用不得进入高置信”。）
+
+### 回归
+```
+ruff check app tests scripts → All checks passed
+pytest -q                    → 89 passed
+```
+
+### 阻塞
+`inference/Dockerfile` 的 `docker build/run` 验收与第9条相同：本机未安装 Docker（`docker: command not found`），无法执行容器构建/运行；已用本地 uvicorn 完成等价功能验证。**未伪造 docker run 输出。**
+
+### 结论
+第11条产物完成：inference 服务与后端 remote 模式落地，默认 local 行为不变；本地 `/predict` 与降级安全策略验证通过。Docker 运行验收待具备 Docker 的环境后补做。
+---
+
+## 第12条：收尾自检
+
+### 1. 质量命令（真实结果）
+```
+ruff check app tests scripts → All checks passed
+pytest -q --cov=app          → 91 passed；TOTAL 75%；services 约 91%
+npm run build (vue-tsc)      → ✓ built in 14.04s
+npm run lint (eslint)        → 0 error
+```
+
+### 2. 干净目录全链路（fresh .env + fresh SQLite，Mock）
+按 README 命令（gen_dev_env → seed_demo → uvicorn）在复制出的干净后端目录启动，HTTP 全链路结果：
+```
+upload_status=ARTICLE_PASSED, resubmit_status=ARTICLE_PASSED,
+questions=5, answers=[3×SINGLE_CHOICE ANSWER_PASSED, 2×SHORT_ANSWER ANSWER_PASSED],
+final_status=COMPLETED,
+evidence_route=INSUFFICIENT_EVIDENCE, evidence_abstain=true,
+export_md_len=641, review_decision=EXCLUDE,
+process_event_code=0, process_timeline=1,
+appeal_immutable=true,
+seed_abstain_route=INSUFFICIENT_EVIDENCE, seed_abstain_flag=true
+```
+
+### 3. 安全扫描与 Compose
+- 硬编码密钥扫描：命中均为脚本中的变量/生成命令占位（`gen_dev_env.py` 变量、`init_server.sh` 的 openssl/python 生成命令、注释示例），**未发现真实密钥/真实内网 IP**。
+- 本地运行产物 `backend/.env`、`backend/wenjing.db` 存在，但已被 `.gitignore` 忽略（不提交）。
+- Compose：db/redis/backend **无 host ports**；仅 `frontend: 127.0.0.1:8080:80`；`env_file: .env`；Dockerfile 无硬编码密钥。
+
+### 4. 增强回归（91 passed 覆盖）
+三档路由边界、弃权不打扰、证据快照不可变、过程留痕权限、政策优先级、教师反馈不自动改阈值、Mock/降级不进入高置信、越权/上传/XSS/限流/锁定、remote 超时降级等均通过。
+
+### 5. 问题 → 文件 → 修复 → 复测
+| 问题 | 文件 | 修复 | 复测 |
+|---|---|---|---|
+| 单选题参考答案过短（如 "A"）导致切题度恒为 0、且 20 字下限必然拒绝，真实 API 无法完成答题闭环 | `services/answer_detector.py`、`api/v1/questions.py` | 短参考答案改用“包含匹配”计算切题度；选择题不强制 20 字（`min_chars=0`） | 新增 `test_answer_choice.py` 2 例；干净目录 5 题全部 `ANSWER_PASSED`，最终 `COMPLETED` |
+| 本机无 Docker，第9/11条容器运行验收无法执行 | 环境（非代码） | 交付 Dockerfile/compose/脚本并做静态校验；用本地 uvicorn 等价验证 `/predict` | Docker 运行仍阻塞（见下） |
+
+### 6. 最终提交清单（摘要）
+- 代码：`backend/`、`frontend/`、`inference/`、`deploy/`
+- 文档：README + docs/{ARCHITECTURE,API,DEMO,PPT_OUTLINE,EVIDENCE_AND_REVIEW,PROCESS_TRACE,DEPLOY,SECURITY,TEST_REPORT,MODELARTS,CODEARTS_LOG}.md
+- 截图：`docs/screenshots/` 6 张
+- 覆盖率：总 75% / services 约 91%；压测：20 并发×3，成功率 100%，avg 772.6ms，P95 2709.47ms
+- 演示账号：teacher_demo/Teacher123!、student_demo1|student_demo2/Student123!、admin/ChangeMe123!
+- 待人工补充：真实 PPT 文件、ECS 上 Docker/HTTPS 实机验收、真实 LLM 联调用例
+
+### 7. 平台不做（四条边界）
+1. 不自动裁决学术不端；
+2. 不输出单一确定的 AI 率作为事实；
+3. 不替代师生沟通；
+4. 不把检测结果直接用于惩罚。
+
+### 8. 阻塞与方案
+- 阻塞：本机未安装 Docker，无法执行 `docker compose up` / `docker run inference`（第9/11条运行验收）。
+- 方案A：授权安装 Docker Desktop（WSL2/管理员，可能重启），我补做容器验收。
+- 方案B：在已有 Docker 环境执行 `deploy/scripts/init_server.sh` 或 `cd deploy && cp .env.example .env && docker compose up -d --build`，回贴 `docker compose ps` 与健康检查，我据实补录。
+
+### 结论
+第12条自检完成：质量命令通过、干净目录闭环成功、安全扫描与 Compose 校验通过、增强回归通过；发现并最小修复单选题答案缺陷。唯一未完成项为 Docker 运行验收，阻塞原因与本机环境有关，未伪造输出。
